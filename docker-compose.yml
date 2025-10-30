@@ -1,0 +1,63 @@
+version: "3.9"
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: backend.Dockerfile
+    container_name: symfony-backend
+    working_dir: /var/www/html
+    volumes:
+      - ./backend/src:/var/www/html/src
+      - ./backend/public:/var/www/html/public
+      - ./backend/config:/var/www/html/config
+    environment:
+      - AWS_DYNAMODB_TABLE=over-share-db
+      - AWS_DYNAMODB_ENDPOINT=http://dynamodb-local:8000
+      - AWS_ACCESS_KEY_ID=dummy
+      - AWS_SECRET_ACCESS_KEY=dummy
+      - AWS_REGION=local
+    ports:
+      - "9000:9000"
+    networks:
+      - over-share-net
+
+  nginx:
+    image: nginx:stable-alpine
+    container_name: symfony-nginx
+    ports:
+      - "8000:80"
+    volumes:
+      - ./backend:/var/www/html
+      - ./backend/nginx.conf:/etc/nginx/conf.d/default.conf
+    depends_on:
+      - backend
+    networks:
+      - over-share-net
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend.Dockerfile
+    container_name: react-frontend
+    ports:
+      - "5173:80"
+    depends_on:
+      - backend
+    networks:
+      - over-share-net
+      
+  dynamodb-local:
+    image: amazon/dynamodb-local:latest
+    container_name: dynamodb-local
+    command: "-jar DynamoDBLocal.jar -sharedDb -optimizeDbBeforeStartup -dbPath ./data"
+    ports:
+      - "8010:8000"
+    volumes:
+      - ./docker/dynamodb:/home/dynamodblocal/data
+    working_dir: /home/dynamodblocal
+    networks:
+      - over-share-net
+
+networks:
+  over-share-net:
+    driver: bridge
